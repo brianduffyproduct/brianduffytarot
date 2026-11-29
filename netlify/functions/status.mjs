@@ -22,7 +22,18 @@ export default async (req) => {
     try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
     if (String(body.pin || "") !== pin) return json({ error: "Wrong PIN" }, 401);
 
-    if (typeof body.open === "boolean") await store.set("open", body.open ? "1" : "0");
+    if (typeof body.open === "boolean") {
+      const wasOpen = await readOpen();
+      await store.set("open", body.open ? "1" : "0");
+      // Record live sessions (switch on -> off) for the stats on the /live page.
+      if (body.open !== wasOpen) {
+        const sessions = (await store.get("sessions", { type: "json" })) || [];
+        const now = Date.now();
+        if (body.open) sessions.push({ start: now, end: null });
+        else if (sessions.length && !sessions[sessions.length - 1].end) sessions[sessions.length - 1].end = now;
+        await store.setJSON("sessions", sessions.slice(-100));
+      }
+    }
     return json({ open: await readOpen() });
   }
 

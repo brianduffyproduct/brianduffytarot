@@ -10,6 +10,19 @@ const PRODUCTS = {
 };
 // ----------------------------------------------------------------------------
 
+// Cookieless visit counting. Skipped entirely for browsers that send Do Not Track or
+// Global Privacy Control.
+const NO_TRACK = navigator.doNotTrack === "1" || window.doNotTrack === "1" || navigator.globalPrivacyControl === true;
+function track(type, product = "-") {
+  if (NO_TRACK) return;
+  const data = JSON.stringify({ type, product });
+  try {
+    if (!navigator.sendBeacon || !navigator.sendBeacon("/api/track", data))
+      fetch("/api/track", { method: "POST", body: data, keepalive: true }).catch(() => {});
+  } catch {}
+}
+track("view");
+
 const $ = (id) => document.getElementById(id);
 const dialog = $("checkout"), ig = $("ig"), num = $("num"), agree = $("agree"), go = $("go"), err = $("error");
 const videoNums = [$("v1"), $("v2"), $("v3")];
@@ -62,6 +75,7 @@ agree.addEventListener("change", validate);
 document.querySelectorAll("button.reading[data-product]").forEach((btn) => {
   btn.addEventListener("click", () => {
     chosen = btn.dataset.product;
+    track("tap", chosen);
     const isVideo = mode() === "video";
     $("checkout-title").textContent = PRODUCTS[chosen].label;
     $("live-fields").hidden = isVideo;
@@ -103,5 +117,6 @@ $("checkout-form").addEventListener("submit", async (e) => {
   }
   params.set("attributes[Agreed to terms]", new Date().toISOString());
   params.set("ref", product.mode);
+  track("checkout", chosen);
   window.location.href = `https://${SHOP}/cart/${product.variant}:1?${params}`;
 });
