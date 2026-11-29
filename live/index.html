@@ -51,14 +51,12 @@
     <section id="panel" hidden>
       <p class="state" id="state">…</p>
       <button class="switch" id="switch" type="button">…</button>
-      <p class="how">Turning readings on shows the reading buttons on brianduffytarot.com. Turning them off hides them right away (open pages update within about 15 seconds).</p>
       <div class="stats" id="stats">
         <h2>Visitors</h2>
         <div class="totals" id="totals"></div>
         <h2>Live sessions</h2>
         <div id="sessions"><p class="how">Loading…</p></div>
         <button class="refresh" id="refresh" type="button">Refresh stats</button>
-        <p class="how">Visitors are counted without cookies. Sales and payments are in Shopify.</p>
       </div>
       <button class="forget" id="forget" type="button">Lock this device</button>
     </section>
@@ -129,7 +127,7 @@
           return `<div class="session${live ? " now" : ""}"><div class="when">${esc(when)}</div>
             <div class="nums"><span><b>${s.visitors}</b> visitors</span><span><b>${s.taps}</b> reading taps</span><span><b>${s.checkouts}</b> went to checkout</span></div>
             ${detail ? `<div class="detail">${esc(detail)}</div>` : ""}</div>`;
-        }).join("") : '<p class="how">Your live sessions will show up here after you next turn readings on.</p>';
+        }).join("") : '<p class="how">No live sessions yet.</p>';
       } catch (e) { $("sessions").innerHTML = `<p class="how">${esc(e.message)}</p>`; }
     }
     $("refresh").addEventListener("click", loadStats);
