@@ -72,6 +72,7 @@ footer { margin-top: 2.25rem; display: flex; flex-direction: column; align-items
 .socials .brand { fill: currentColor; }
 .socials .line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .terms-link { font-size: .85rem; color: var(--muted); }
+.legal { display: flex; gap: 1.4rem; }
 
 dialog {
   margin: auto; width: min(28rem, calc(100% - 2rem)); padding: 1.5rem; border: 1px solid var(--gold); border-radius: 16px;

@@ -17,6 +17,20 @@
     #pin-box button { width: 100%; padding: .9rem; border-radius: 10px; border: 1px solid var(--gold);
       background: var(--gold); color: #1c1220; font: inherit; font-size: 1.1rem; }
     .state { margin-top: 1rem; font-size: 1.15rem; }
+    .stats { margin-top: 2.5rem; text-align: left; }
+    .stats h2 { font-weight: normal; color: var(--gold-hi); font-size: 1.2rem; margin: 1.5rem 0 .7rem; }
+    .totals { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+    .tile { padding: .8rem .6rem; border: 1px solid rgba(212,169,78,.45); border-radius: 12px; background: var(--panel); text-align: center; }
+    .tile b { display: block; font-size: 1.6rem; font-weight: normal; color: var(--ink); }
+    .tile span { font-size: .8rem; color: var(--muted); }
+    .session { padding: .9rem 1rem; margin-bottom: .6rem; border: 1px solid rgba(212,169,78,.45); border-radius: 12px; background: var(--panel); }
+    .session.now { border-color: var(--live); }
+    .session .when { font-size: .9rem; color: var(--muted); margin-bottom: .4rem; }
+    .session .nums { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; }
+    .session .nums b { font-weight: normal; color: var(--gold-hi); }
+    .session .detail { margin-top: .35rem; font-size: .8rem; color: var(--muted); }
+    .refresh { margin-top: .6rem; width: 100%; padding: .8rem; border-radius: 10px; border: 1px solid var(--gold);
+      background: transparent; color: var(--ink); font: inherit; }
     .forget { margin-top: 2.5rem; background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline; }
   </style>
 </head>
@@ -38,6 +52,14 @@
       <p class="state" id="state">…</p>
       <button class="switch" id="switch" type="button">…</button>
       <p class="how">Turning readings on shows the reading buttons on brianduffytarot.com. Turning them off hides them right away (open pages update within about 15 seconds).</p>
+      <div class="stats" id="stats">
+        <h2>Visitors</h2>
+        <div class="totals" id="totals"></div>
+        <h2>Live sessions</h2>
+        <div id="sessions"><p class="how">Loading…</p></div>
+        <button class="refresh" id="refresh" type="button">Refresh stats</button>
+        <p class="how">Visitors are counted without cookies. Sales and payments are in Shopify.</p>
+      </div>
       <button class="forget" id="forget" type="button">Lock this device</button>
     </section>
   </main>
@@ -65,7 +87,7 @@
       try {
         open = (await call({})).open;
         try { localStorage.setItem("livePin", pin); } catch {}
-        $("pin-box").hidden = true; $("panel").hidden = false; render();
+        $("pin-box").hidden = true; $("panel").hidden = false; render(); loadStats();
       } catch (e) {
         try { localStorage.removeItem("livePin"); } catch {}
         $("pin-box").hidden = false; $("panel").hidden = true;
@@ -77,7 +99,7 @@
 
     $("switch").addEventListener("click", async () => {
       $("switch").disabled = true;
-      try { open = (await call({ open: !open })).open; render(); }
+      try { open = (await call({ open: !open })).open; render(); loadStats(); }
       catch (e) { $("state").textContent = e.message; }
       $("switch").disabled = false;
     });
@@ -86,6 +108,31 @@
       try { localStorage.removeItem("livePin"); } catch {}
       location.reload();
     });
+
+    const NAMES = { 1: "1 card", 2: "2 cards", 3: "3 cards", video: "video" };
+    const fmtBy = (o) => Object.entries(o).map(([k, v]) => `${NAMES[k] || k} ${v}`).join(", ");
+    const fmtTime = (ms) => new Date(ms).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const fmtDur = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+    async function loadStats() {
+      try {
+        const r = await fetch("/api/stats", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pin }) });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "Couldn't load stats");
+        $("totals").innerHTML = [["last24h", "Last 24 hours"], ["last7d", "Last 7 days"], ["last30d", "Last 30 days"]]
+          .map(([k, label]) => `<div class="tile"><b>${d[k].visitors}</b><span>visitors · ${esc(label)}</span></div>`).join("");
+        $("sessions").innerHTML = d.sessions.length ? d.sessions.map((s) => {
+          const live = !s.end;
+          const when = `${fmtTime(s.start)} · ${live ? "live now, " + fmtDur(Date.now() - s.start) + " so far" : fmtDur(s.end - s.start)}`;
+          const detail = [s.taps ? "Taps: " + fmtBy(s.tapsBy) : "", s.checkouts ? "Checkouts: " + fmtBy(s.checkoutsBy) : ""].filter(Boolean).join(" · ");
+          return `<div class="session${live ? " now" : ""}"><div class="when">${esc(when)}</div>
+            <div class="nums"><span><b>${s.visitors}</b> visitors</span><span><b>${s.taps}</b> reading taps</span><span><b>${s.checkouts}</b> went to checkout</span></div>
+            ${detail ? `<div class="detail">${esc(detail)}</div>` : ""}</div>`;
+        }).join("") : '<p class="how">Your live sessions will show up here after you next turn readings on.</p>';
+      } catch (e) { $("sessions").innerHTML = `<p class="how">${esc(e.message)}</p>`; }
+    }
+    $("refresh").addEventListener("click", loadStats);
 
     if (pin) unlock();
   </script>
